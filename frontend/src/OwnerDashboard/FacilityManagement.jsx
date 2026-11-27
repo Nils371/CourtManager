@@ -1,167 +1,270 @@
-import { useEffect, useState } from "react";
-import { useFacilityUpdate } from "../hooks/useFacilityUpdate.js";
+import { useState } from "react";
 
-const FacilityManagement = ({ facility, onFacilityUpdated }) => {
-    const [isEditingFacility, setIsEditingFacility] = useState(false);
-    const [editFacility, setEditFacility] = useState(null);
+const EMPTY_FORM = {
+    name: '',
+    openingTime: '08:00',
+    closingTime: '22:00',
+    hasShower: false,
+    hasChangingRoom: false,
+    hasToilet: false,
+    hasSnackBar: false
+};
 
-    useEffect(() => {
-        if (facility) {
-            setEditFacility({...facility});
-        }
-    }, [facility]);
+const TWENTY_FOUR_HOURS = Array.from({ length: 24 }, (_, i) =>
+    i.toString().padStart(2, '0').concat(':00')
+);
 
-    const twentyFourHours = Array.from( { length : 24 }, (_, i) => i.toString().padStart(2, '0').concat(':00'));
-    const formatTime = (timeString) => {
-        if (!timeString) return '';
-        return timeString.substring(0, 5);
+const formatTime = (timeString) => {
+    if (!timeString) return '';
+    return timeString.substring(0, 5); // Macht aus "08:00:00" -> "08:00"
+};
+
+const FacilityManagement = ({
+                                selectedFacility,
+                                isLoading,
+                                createFacility,
+                                updateFacility,
+                                deleteFacility
+                            }) => {
+    const [viewMode, setViewMode] = useState('list');
+    const [formData, setFormData] = useState(EMPTY_FORM);
+
+    const handleStartCreate = () => {
+        setFormData(EMPTY_FORM);
+        setViewMode('create');
     };
 
-    const {update, isLoading, message} = useFacilityUpdate();
-
-    const handleCancelEditFacility = () => {
-        setEditFacility({...facility});
-        setIsEditingFacility(false);
+    const handleStartEdit = () => {
+        if (!selectedFacility) return;
+        setFormData({
+            name: selectedFacility.name || '',
+            openingTime: formatTime(selectedFacility.openingTime) || '08:00',
+            closingTime: formatTime(selectedFacility.closingTime) || '22:00',
+            hasShower: !!selectedFacility.hasShower,
+            hasChangingRoom: !!selectedFacility.hasChangingRoom,
+            hasToilet: !!selectedFacility.hasToilet,
+            hasSnackBar: !!selectedFacility.hasSnackBar
+        });
+        setViewMode('edit');
     };
 
-    const handleUpdateFacility = async (e) => {
+    const handleCancel = () => {
+        setViewMode('list');
+    };
+
+    // --- AKTIONEN (Submit & Delete) ---
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         const payload = {
-            name: editFacility.name,
-            openingTime: editFacility.openingTime,
-            closingTime: editFacility.closingTime,
-            hasShower: editFacility.hasShower,
-            hasChangingRoom: editFacility.hasChangingRoom,
-            hasToilet: editFacility.hasToilet,
-            hasSnackBar: editFacility.hasSnackBar
+            name: formData.name,
+            openingTime: formData.openingTime,
+            closingTime: formData.closingTime,
+            hasShower: formData.hasShower,
+            hasChangingRoom: formData.hasChangingRoom,
+            hasToilet: formData.hasToilet,
+            hasSnackBar: formData.hasSnackBar
         };
 
-        const updateData = await update(facility.id, payload);
-        if (updateData) {
-            onFacilityUpdated(updateData);
-            setIsEditingFacility(false);
+        let result;
+        if (viewMode === 'create') {
+            result = await createFacility(payload);
+        } else {
+            result = await updateFacility(selectedFacility.id, payload);
+        }
+
+        if (result) {
+            setViewMode('list');
+        }
+    };
+
+    const handleDeleteClick = async () => {
+        if (!selectedFacility) return;
+
+        const confirmed = window.confirm(
+            `Möchtest du die Anlage "${selectedFacility.name}" wirklich unwiderruflich löschen?`
+        );
+        if (confirmed) {
+            await deleteFacility(selectedFacility.id);
         }
     };
 
     return (
-    <div className="settings-wrapper">
-        {!editFacility ? (
-            "Lade Daten..."
-        ) : !isEditingFacility ? (
-            /* --- LESE-MODUS --- */
-            <div className="settings-section">
-                <div className="settings-info">
-                    <div className="info-group full-width">
-                        <label>Name der Anlage</label>
-                        <p className="fw-500">{facility.name}</p>
+        <div className="settings-wrapper">
+            {/* Fall A: LESE-MODUS */}
+            {viewMode === 'list' ? (
+                <div className="settings-section">
+                    <div className="dashboard-header">
+                        <h3 className="section-title">Anlagenverwaltung</h3>
+                        <button className="btn-primary" onClick={handleStartCreate}>
+                            + Neue Anlage
+                        </button>
                     </div>
-                    <div className="info-group half-width">
-                        <label>Öffnungszeiten</label>
-                        <p>
-                            {formatTime(facility.openingTime)} - {formatTime(facility.closingTime)} Uhr
-                        </p>
-                    </div>
-                    <div className="info-group full-width">
-                        <label className="mb-8">Ausstattung</label>
-                        <div className="amenities-container">
-                            {facility.hasShower && <span>🚿 Dusche</span>}
-                            {facility.hasChangingRoom && <span>👕 Umkleide</span>}
-                            {facility.hasToilet && <span>🚽 Toilette</span>}
-                            {facility.hasSnackBar && <span>☕ Snackbar</span>}
-                            {!facility.hasShower && !facility.hasChangingRoom && !facility.hasToilet && !facility.hasSnackBar && (
-                                <span className="text-muted">Keine spezielle Ausstattung angegeben</span>
-                            )}
+
+                    {/* Unterfall A1: Noch keine Anlage vorhanden */}
+                    {!selectedFacility ? (
+                        <div className="no-facility-message">
+                            <p>Du hast aktuell noch keine Anlage angelegt.</p>
+                            <button className="btn-primary" onClick={handleStartCreate}>
+                                + Erste Anlage erstellen
+                            </button>
                         </div>
-                    </div>
+                    ) : (
+                        /* Unterfall A2: Ausgewählte Anlage anzeigen */
+                        <>
+                            <div className="settings-info">
+                                <div className="info-group full-width">
+                                    <label>Name der Anlage</label>
+                                    <p className="fw-500">{selectedFacility.name}</p>
+                                </div>
+                                <div className="info-group half-width">
+                                    <label>Öffnungszeiten</label>
+                                    <p>
+                                        {formatTime(selectedFacility.openingTime)} - {formatTime(selectedFacility.closingTime)} Uhr
+                                    </p>
+                                </div>
+                                <div className="info-group full-width">
+                                    <label className="mb-8">Ausstattung</label>
+                                    <div className="amenities-container">
+                                        {selectedFacility.hasShower && <span>🚿 Dusche</span>}
+                                        {selectedFacility.hasChangingRoom && <span>👕 Umkleide</span>}
+                                        {selectedFacility.hasToilet && <span>🚽 Toilette</span>}
+                                        {selectedFacility.hasSnackBar && <span>☕ Snackbar</span>}
+                                        {!selectedFacility.hasShower &&
+                                            !selectedFacility.hasChangingRoom &&
+                                            !selectedFacility.hasToilet &&
+                                            !selectedFacility.hasSnackBar && (
+                                                <span className="text-muted">
+                                                    Keine spezielle Ausstattung angegeben
+                                                </span>
+                                            )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="form-actions">
+                                <button className="btn-primary" onClick={handleStartEdit}>
+                                    Daten bearbeiten
+                                </button>
+                                <button
+                                    className="btn-danger"
+                                    onClick={handleDeleteClick}
+                                    disabled={isLoading}
+                                >
+                                    Anlage löschen
+                                </button>
+                            </div>
+                        </>
+                    )}
                 </div>
-                <button className="btn-primary" onClick={() => setIsEditingFacility(true)}>
-                    Daten bearbeiten
-                </button>
-            </div>
-        ) : (
-            /* --- BEARBEITUNGS-MODUS --- */
-            <div className="settings-section">
-                <h3 className="section-title">Anlagendaten bearbeiten</h3>
+            ) : (
+                /* FALL B: FORMULAR-MODUS */
+                <div className="settings-section">
+                    <h3 className="section-title">
+                        {viewMode === 'create' ? 'Neue Anlage anlegen' : 'Anlagendaten bearbeiten'}
+                    </h3>
 
-                {message.text && (
-                    <div className={`message ${message.type}`}>
-                        {message.text}
-                    </div>
-                )}
-
-                <form onSubmit={handleUpdateFacility} className="settings-form">
-                    <div className="form-group form-row-full">
-                        <label htmlFor="facilityName">Name der Anlage:</label>
-                        <input type="text" id="facilityName" className="input-field"
-                               value={editFacility.name || ''} onChange={(e) => setEditFacility({...editFacility, name: e.target.value})} required />
-                    </div>
-
-                    <div className="form-row-split">
-                        <div className="form-group form-col">
-                            <label htmlFor="openingTime">Öffnungszeiten:</label>
-                            <select
-                                value = {editFacility.openingTime}
-                                onChange={(e) => setEditFacility({...editFacility, openingTime: e.target.value})}
+                    <form onSubmit={handleSubmit} className="settings-form">
+                        <div className="form-group form-row-full">
+                            <label htmlFor="facilityName">Name der Anlage:</label>
+                            <input
+                                type="text"
+                                id="facilityName"
                                 className="input-field"
-                            >
-                                {twentyFourHours.map(hour => (
-                                    <option key={hour} value={hour}>
-                                        {hour}
-                                    </option>
-                                ))}
-                            </select>
+                                value={formData.name}
+                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                required
+                            />
                         </div>
-                        <div className="form-group form-col">
-                            <label htmlFor="closingTime">Schließzeiten:</label>
-                            <select
-                                value = {editFacility.closingTime}
-                                onChange={(e) => setEditFacility({...editFacility, closingTime: e.target.value})}
-                                className="input-field"
-                            >
-                                {twentyFourHours.map(hour => (
-                                    <option key={hour} value={hour}>
-                                        {hour}
-                                    </option>
-                                ))}
-                            </select>
+
+                        <div className="form-row-split">
+                            <div className="form-group form-col">
+                                <label htmlFor="openingTime">Öffnungszeit:</label>
+                                <select
+                                    id="openingTime"
+                                    value={formData.openingTime}
+                                    onChange={(e) => setFormData({ ...formData, openingTime: e.target.value })}
+                                    className="input-field"
+                                >
+                                    {TWENTY_FOUR_HOURS.map((hour) => (
+                                        <option key={hour} value={hour}>
+                                            {hour}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="form-group form-col">
+                                <label htmlFor="closingTime">Schließzeit:</label>
+                                <select
+                                    id="closingTime"
+                                    value={formData.closingTime}
+                                    onChange={(e) => setFormData({ ...formData, closingTime: e.target.value })}
+                                    className="input-field"
+                                >
+                                    {TWENTY_FOUR_HOURS.map((hour) => (
+                                        <option key={hour} value={hour}>
+                                            {hour}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="form-checkbox-group">
-                        <label className="form-checkbox-label-main">Ausstattung:</label>
-
-                        <div className="form-checkbox-container">
-                            <label className="form-checkbox-item">
-                                <input type="checkbox" checked={!!editFacility.hasShower} onChange={(e) => setEditFacility({...editFacility, hasShower: e.target.checked})} />
-                                Dusche
-                            </label>
-                            <label className="form-checkbox-item">
-                                <input type="checkbox" checked={!!editFacility.hasChangingRoom} onChange={(e) => setEditFacility({...editFacility, hasChangingRoom: e.target.checked})} />
-                                Umkleide
-                            </label>
-                            <label className="form-checkbox-item">
-                                <input type="checkbox" checked={!!editFacility.hasToilet} onChange={(e) => setEditFacility({...editFacility, hasToilet: e.target.checked})} />
-                                Toilette
-                            </label>
-                            <label className="form-checkbox-item">
-                                <input type="checkbox" checked={!!editFacility.hasSnackBar} onChange={(e) => setEditFacility({...editFacility, hasSnackBar: e.target.checked})} />
-                                Snackbar
-                            </label>
+                        <div className="form-checkbox-group">
+                            <label className="form-checkbox-label-main">Ausstattung:</label>
+                            <div className="form-checkbox-container">
+                                <label className="form-checkbox-item">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.hasShower}
+                                        onChange={(e) => setFormData({ ...formData, hasShower: e.target.checked })}
+                                    />
+                                    Dusche
+                                </label>
+                                <label className="form-checkbox-item">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.hasChangingRoom}
+                                        onChange={(e) => setFormData({ ...formData, hasChangingRoom: e.target.checked })}
+                                    />
+                                    Umkleide
+                                </label>
+                                <label className="form-checkbox-item">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.hasToilet}
+                                        onChange={(e) => setFormData({ ...formData, hasToilet: e.target.checked })}
+                                    />
+                                    Toilette
+                                </label>
+                                <label className="form-checkbox-item">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.hasSnackBar}
+                                        onChange={(e) => setFormData({ ...formData, hasSnackBar: e.target.checked })}
+                                    />
+                                    Snackbar
+                                </label>
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="form-actions">
-                        <button type="button" className="btn-secondary" onClick={handleCancelEditFacility}>
-                            Abbrechen
-                        </button>
-                        <button type="submit" className="btn-primary" disabled={isLoading}>
-                            {isLoading ? 'Speichere...' : 'Änderungen speichern'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        )}
-    </div>
-) }
+                        <div className="form-actions">
+                            <button type="button" className="btn-secondary" onClick={handleCancel}>
+                                Abbrechen
+                            </button>
+                            <button type="submit" className="btn-primary" disabled={isLoading}>
+                                {isLoading
+                                    ? 'Speichere...'
+                                    : viewMode === 'create'
+                                        ? 'Anlage erstellen'
+                                        : 'Änderungen speichern'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+        </div>
+    );
+};
+
 export default FacilityManagement;

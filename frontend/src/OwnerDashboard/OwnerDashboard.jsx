@@ -1,55 +1,18 @@
-import { useEffect, useState} from "react";
+import {useState} from "react";
 import {useNavigate} from "react-router-dom";
-import axios from "axios";
 import './OwnerDashboard.css';
 import FacilityManagement from "./FacilityManagement.jsx";
 import FacilitySchedule from "./FacilitySchedule.jsx";
+import {useFacilities} from "../hooks/useFacilities.js";
 import CourtManagement from "./CourtManagement.jsx";
 
 function OwnerDashboard() {
     const navigate = useNavigate();
 
+    const {isInitialLoad, isSubmitting, message, facilities, selectedFacility,
+        setSelectedFacility, updateFacility,
+        deleteFacility, createFacility} = useFacilities();
     const [activeTab, setActiveTab] = useState('schedule');
-    const [facilities, setFacilities] = useState([]);
-    const [selectedFacility, setSelectedFacility] = useState(null);
-    const [message, setMessage] = useState({ type: '', text: ''});
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-        const token = localStorage.getItem('token');
-        if (!token) {
-            navigate('/');
-            return;
-        }
-
-        const fetchFacilities = async () => {
-            try {
-                setIsLoading(true);
-                const response = await axios.get('http://localhost:8080/api/facilities/my', {
-                    headers: {Authorization: `Bearer ${token}`}
-                });
-                setFacilities(response.data);
-
-                if (response.data.length > 0) {
-                    const firstFacility = response.data[0];
-                    setSelectedFacility(firstFacility);
-                }
-            } catch (error) {
-                setMessage({type: 'error', text: 'Anlagen konnten nicht geladen werden'});
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchFacilities();
-    }, [navigate]);
-
-
-    const handleOnFacilityUpdated = (updatedFacility) => {
-        setSelectedFacility(updatedFacility);
-        setFacilities(prevFacilities => prevFacilities.map(facility => facility.id === updatedFacility.id ? updatedFacility : facility));
-    };
-
 
     return (
         <div className="dashboard-container">
@@ -107,10 +70,21 @@ function OwnerDashboard() {
                         {message.text}
                     </div>
                 )}
-                {isLoading ? (
+                {isInitialLoad ? (
                     <div className="loading">Laden...</div>
                 ) : (
                     <>
+                        {activeTab === 'settings' && (
+                            <FacilityManagement
+                                facilities={facilities}
+                                selectedFacility={selectedFacility}
+                                isLoading={isSubmitting}
+                                createFacility={createFacility}
+                                updateFacility={updateFacility}
+                                deleteFacility={deleteFacility}
+                                setSelectedFacility={setSelectedFacility}
+                            />
+                        )}
                         {selectedFacility ? (
                             <>
                                 {activeTab === 'schedule' && (
@@ -119,14 +93,15 @@ function OwnerDashboard() {
                                 {activeTab === 'courts' && (
                                     <CourtManagement facility={selectedFacility} />
                                 )}
-                                {activeTab === 'settings' && (
-                                    <FacilityManagement facility={selectedFacility} onFacilityUpdated={handleOnFacilityUpdated} />
-                                )}
                             </>
                         ) : (
-                            <div className="no-facility-message">
-                                Keine Anlage gefunden. Bitte erstellen Sie eine Anlage, um fortzufahren.
-                            </div>
+                            <>
+                                {activeTab !== 'settings' && (
+                                    <div className="no-facility-message">
+                                        <p>Keine Anlage ausgewählt. Bitte wählen Sie eine Anlage aus oder erstellen Sie eine neue unter der Anlagenverwaltung.</p>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </>
                 )}

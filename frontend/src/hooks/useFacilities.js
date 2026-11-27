@@ -5,7 +5,8 @@ import {useNavigate} from "react-router-dom";
 export const useFacilities = () => {
     const navigate = useNavigate();
 
-    const [isLoading, setIsLoading] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isInitialLoad, setIsInitialLoad] = useState(true);
     const [message, setMessage] = useState({type: '', text: ''});
     const [facilities, setFacilities] = useState([]);
     const [selectedFacility, setSelectedFacility] = useState(null);
@@ -21,7 +22,7 @@ export const useFacilities = () => {
 
     const fetchFacilities = async () => {
         try {
-            setIsLoading(true);
+            setIsInitialLoad(true);
 
             const token = localStorage.getItem('token');
             const response = await axios.get('http://localhost:8080/api/facilities/my', {
@@ -36,12 +37,12 @@ export const useFacilities = () => {
         } catch (error) {
             setMessage({type: 'error', text: 'Anlagen konnten nicht geladen werden'});
         } finally {
-            setIsLoading(false);
+            setIsInitialLoad(false);
         }
     };
 
     const updateFacility = async (facilityId, payload) => {
-        setIsLoading(true);
+        setIsSubmitting(true);
         setMessage({ type: '', text: '' });
 
         try {
@@ -63,28 +64,27 @@ export const useFacilities = () => {
             const errorMsg = error.response?.data?.message || "Fehler beim Aktualisieren der Anlage"
             setMessage({type: 'error', text: errorMsg});
         } finally {
-            setIsLoading(false);
+            setIsSubmitting(false);
         }
     }
 
     const deleteFacility = async (facilityId) => {
-        setIsLoading(true);
+        setIsSubmitting(true);
         setMessage({ type: '', text: '' });
 
         try {
             const token = localStorage.getItem('token');
-            const response = await axios.delete(`http://localhost:8080/api/facilities/${facilityId}`,{
+            await axios.delete(`http://localhost:8080/api/facilities/${facilityId}`,{
                 headers: {Authorization: `Bearer ${token}`}
             });
             setMessage({ type: 'success', text: 'Anlage erfolgreich gelöscht!' });
 
-            setFacilities(prev => {
-                const updated = prev.filter(facility => facility.id !== facilityId);
-                if (selectedFacility?.id === facilityId) {
-                    setSelectedFacility(updated.length > 0 ? updated[0] : null);
-                }
-                return updated;
-            });
+            const updated = facilities.filter(facility => facility.id !== facilityId);
+            setFacilities(updated);
+
+            if (selectedFacility?.id === facilityId) {
+                setSelectedFacility(updated.length > 0 ? updated[0] : null);
+            }
 
             return true;
         } catch (error) {
@@ -92,12 +92,12 @@ export const useFacilities = () => {
             setMessage({type: 'error', text: errorMsg});
             return false;
         } finally {
-            setIsLoading(false);
+            setIsSubmitting(false);
         }
     }
 
     const createFacility = async (facilityData) => {
-        setIsLoading(true);
+        setIsSubmitting(true);
         setMessage({type: '' , text: ''})
 
         try{
@@ -126,12 +126,13 @@ export const useFacilities = () => {
             const errorMsg = error.response?.data?.message || "Fehler beim Erstellen der Anlage"
             setMessage({type: 'error', text: errorMsg});
         } finally {
-            setIsLoading(false);
+            setIsSubmitting(false);
         }
     }
 
     return ( {
-        isLoading,
+        isInitialLoad,
+        isSubmitting,
         message,
         facilities,
         selectedFacility,

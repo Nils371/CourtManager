@@ -5,8 +5,8 @@ import com.courtmanager.backend.domain.Facility;
 import com.courtmanager.backend.domain.Role;
 import com.courtmanager.backend.domain.User;
 import com.courtmanager.backend.dto.CreateFacilityRequest;
-import com.courtmanager.backend.dto.FacilityResponse;
 import com.courtmanager.backend.dto.UpdateFacilityRequest;
+import com.courtmanager.backend.repository.CourtRepository;
 import com.courtmanager.backend.repository.FacilityRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +22,7 @@ public class FacilityService {
 
     private final BookingService bookingService;
     private final FacilityRepository facilityRepository;
+    private final CourtRepository courtRepository;
 
     @Transactional
     public Facility createFacility(CreateFacilityRequest request, User currentUser) {
@@ -65,7 +66,7 @@ public class FacilityService {
             throw new AccessDeniedException("Sie sind nicht berechtigt, diese Facility zu löschen");
         }
 
-        List<Court> facilityCourts = facilityRepository.findByFacilityId(facilityId);
+        List<Court> facilityCourts = courtRepository.findByFacilityId(facilityId);
 
         facilityCourts.forEach(court -> {
             long courtId = court.getId();
