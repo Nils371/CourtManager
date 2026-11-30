@@ -20,8 +20,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.springframework.data.jpa.domain.AbstractPersistable_.id;
-
 @RestController
 @RequestMapping("/api/facilities")
 @RequiredArgsConstructor
@@ -53,7 +51,7 @@ public class FacilityController {
         return ResponseEntity.ok(responseList);
     }
 
-    @GetMapping("/facility/{facilityId}")
+    @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public ResponseEntity<FacilityResponse> getFacilityById(@PathVariable Long id) {
         Facility facility = facilityService.getFacilityById(id);
@@ -75,7 +73,7 @@ public class FacilityController {
         return ResponseEntity.ok(responseList);
     }
 
-    @DeleteMapping("{id}")
+    @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public ResponseEntity<Void> deleteFacility(
             @PathVariable Long id,
@@ -86,7 +84,7 @@ public class FacilityController {
         return ResponseEntity.noContent().build();
     }
 
-    @PutMapping("{id}")
+    @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public ResponseEntity<FacilityResponse> updateFacility(
             @PathVariable Long id,

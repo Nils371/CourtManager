@@ -3,7 +3,6 @@ package com.courtmanager.backend.service;
 import com.courtmanager.backend.domain.*;
 import com.courtmanager.backend.dto.CheckoutRequest;
 import com.courtmanager.backend.dto.ContactInfo;
-import com.courtmanager.backend.dto.TimeSlot;
 import com.courtmanager.backend.repository.BookingRepository;
 import com.courtmanager.backend.repository.CourtRepository;
 import com.courtmanager.backend.repository.FacilityRepository;
@@ -15,17 +14,14 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.awt.print.Book;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -70,6 +66,9 @@ public class BookingService {
 
         for(String slotId : bookedSlots) {
             String[] parts = slotId.split("_");
+            if(parts.length != 2) {
+                throw new IllegalArgumentException("Ungültiges Slot-Format: " + slotId);
+            }
             Long courtId = Long.parseLong(parts[0]);
             LocalDateTime startTime = LocalDateTime.parse(parts[1]);
             LocalDateTime endTime = startTime.plusHours(1);
@@ -82,13 +81,12 @@ public class BookingService {
         return savedBookings;
     }
 
-    @Transactional
     private Booking createBookingEntity(Long courtId, Long customerId, LocalDateTime startTime, LocalDateTime endTime) {
 
         if (!startTime.toLocalDate().equals(endTime.toLocalDate()))
             throw new IllegalArgumentException("Buchung darf nicht über mehrere Tage gehen");
 
-        if(startTime.isBefore(LocalDateTime.now()))
+        if(startTime.isBefore(LocalDateTime.now(ZoneId.of("Europe/Berlin"))))
             throw new IllegalArgumentException("Die Buchung muss in der Zukunft liegen");
 
         if(!endTime.isAfter(startTime))
@@ -152,7 +150,7 @@ public class BookingService {
     @Transactional(readOnly = true)
     public Booking getBookingById(Long bookingId, User currentUser) {
         Booking booking =bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new EntityNotFoundException("Buchung mit ID " + bookingId + "wurde nicht gefunden."));
+                .orElseThrow(() -> new EntityNotFoundException("Buchung mit ID " + bookingId + " wurde nicht gefunden."));
 
 
         boolean isOwner = booking.getCourt().getFacility().getOwner().getId().equals(currentUser.getId());
@@ -207,12 +205,12 @@ public class BookingService {
             throw new IllegalStateException("Diese Buchung ist bereits storniert");
         }
 
-        if (booking.getStartTime().isBefore(LocalDateTime.now())) {
+        if (booking.getStartTime().isBefore(LocalDateTime.now(ZoneId.of("Europe/Berlin")))) {
             throw new IllegalStateException("Vergangene Buchungen können nicht mehr storniert werden");
         }
 
         if (!isAdmin && !isFacilityOwner) {
-            if(booking.getStartTime().isBefore(LocalDateTime.now().plusHours(12)))
+            if(booking.getStartTime().isBefore(LocalDateTime.now(ZoneId.of("Europe/Berlin")).plusHours(12)))
                 throw new IllegalStateException("Die Stornierungsfrist von 12 Stunden ist abgelaufen");
         }
 
@@ -234,6 +232,7 @@ public class BookingService {
         return bookingRepository.findByCourtFacilityId(facilityId);
     }
 
+    @Transactional
     public Booking confirmPayment(Long bookingId, User currentUser) {
         Booking booking = getBookingById(bookingId, currentUser);
 

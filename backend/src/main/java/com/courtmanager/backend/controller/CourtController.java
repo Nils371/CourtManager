@@ -1,7 +1,6 @@
 package com.courtmanager.backend.controller;
 
 import com.courtmanager.backend.domain.Court;
-import com.courtmanager.backend.domain.Facility;
 import com.courtmanager.backend.domain.User;
 import com.courtmanager.backend.dto.*;
 import com.courtmanager.backend.service.CourtService;
@@ -13,9 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

@@ -1,11 +1,11 @@
 package com.courtmanager.backend.service;
 
-import com.courtmanager.backend.domain.Court;
 import com.courtmanager.backend.domain.Facility;
 import com.courtmanager.backend.domain.Role;
 import com.courtmanager.backend.domain.User;
 import com.courtmanager.backend.dto.CreateFacilityRequest;
 import com.courtmanager.backend.dto.UpdateFacilityRequest;
+import com.courtmanager.backend.repository.BookingRepository;
 import com.courtmanager.backend.repository.CourtRepository;
 import com.courtmanager.backend.repository.FacilityRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -20,14 +20,18 @@ import java.util.List;
 @RequiredArgsConstructor
 public class FacilityService {
 
-    private final BookingService bookingService;
+    private final BookingRepository bookingRepository;
     private final FacilityRepository facilityRepository;
     private final CourtRepository courtRepository;
 
     @Transactional
     public Facility createFacility(CreateFacilityRequest request, User currentUser) {
-        if(request.openingTime().isAfter(request.closingTime())) {
+        if(!request.openingTime().isBefore(request.closingTime())) {
             throw new IllegalArgumentException("Die Öffnungszeit muss vor der Schließzeit sein.");
+        }
+
+        if(request.openingTime().getMinute() != 0 || request.closingTime().getMinute() != 0) {
+            throw new IllegalArgumentException("Die Öffnungs- und Schließzeiten müssen auf volle Stunden gesetzt werden.");
         }
 
         Facility facility = Facility.builder()
@@ -47,7 +51,7 @@ public class FacilityService {
     @Transactional(readOnly = true)
     public Facility getFacilityById(Long id) {
         return facilityRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Die Facililty mit der ID " + id + "wurde nicht gefunden."));
+                .orElseThrow(() -> new EntityNotFoundException("Die Facility mit der ID " + id + " wurde nicht gefunden."));
     }
 
     @Transactional(readOnly = true)
@@ -61,20 +65,15 @@ public class FacilityService {
 
         boolean isOwner = facility.getOwner().getId().equals(currentUser.getId());
         boolean isAdmin = currentUser.getRole() == Role.ADMIN;
-
         if(!isOwner && !isAdmin) {
             throw new AccessDeniedException("Sie sind nicht berechtigt, diese Facility zu löschen");
         }
 
-        List<Court> facilityCourts = courtRepository.findByFacilityId(facilityId);
+        if(bookingRepository.existsByCourtFacilityId(facilityId)) {
+            throw new IllegalStateException("Die Facility kann nicht gelöscht werden, da noch Buchungen vorhanden sind.");
+        }
 
-        facilityCourts.forEach(court -> {
-            long courtId = court.getId();
-            if (!bookingService.getBookingsByCourt(courtId, currentUser).isEmpty()) {
-                throw new IllegalStateException("Die Facility kann nicht gelöscht werden, da noch Buchungen vorhanden sind.");
-            }
-        });
-
+        courtRepository.deleteAll(courtRepository.findByFacilityId(facilityId));
         facilityRepository.delete(facility);
     }
 
@@ -89,7 +88,7 @@ public class FacilityService {
             throw new AccessDeniedException("Sie sind nicht berechtigt, diese Facility zu aktualisieren");
         }
 
-        if(request.openingTime().isAfter(request.closingTime())) {
+        if(!request.openingTime().isBefore(request.closingTime())) {
             throw new IllegalArgumentException("Die Öffnungszeit muss vor der Schließzeit sein.");
         }
 

@@ -5,20 +5,14 @@ import com.courtmanager.backend.domain.User;
 import com.courtmanager.backend.dto.BookingRequest;
 import com.courtmanager.backend.dto.BookingResponse;
 import com.courtmanager.backend.dto.CheckoutRequest;
-import com.courtmanager.backend.dto.TimeSlot;
-import com.courtmanager.backend.repository.UserRepository;
 import com.courtmanager.backend.service.BookingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.security.Principal;
-import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -27,17 +21,14 @@ import java.util.List;
 public class BookingController {
 
     private final BookingService bookingService;
-    private final UserRepository userRepository;
 
     @PostMapping("/checkout")
     public ResponseEntity<List<BookingResponse>> processCheckout(
             @Valid @RequestBody CheckoutRequest request,
             @AuthenticationPrincipal User currentUser
             ) {
-        User user = userRepository.findByEmail(currentUser.getEmail())
-                .orElseThrow(() -> new RuntimeException("Nutzer nicht gefunden"));
 
-        List<Booking> createdBookings = bookingService.processAuthenticatedCheckout(request, user);
+        List<Booking> createdBookings = bookingService.processAuthenticatedCheckout(request, currentUser);
 
         List<BookingResponse> responseList = createdBookings.stream()
                 .map(BookingResponse::fromEntity)

@@ -46,4 +46,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     );
 
     List<Booking> findByCourtFacilityId(Long facilityId);
+
+    boolean existsByCourtFacilityId(Long facilityId);
 }

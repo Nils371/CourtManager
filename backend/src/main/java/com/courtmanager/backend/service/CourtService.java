@@ -2,12 +2,10 @@ package com.courtmanager.backend.service;
 
 import com.courtmanager.backend.domain.*;
 import com.courtmanager.backend.dto.CreateCourtRequest;
-import com.courtmanager.backend.dto.CreateFacilityRequest;
 import com.courtmanager.backend.dto.TimeSlot;
 import com.courtmanager.backend.repository.BookingRepository;
 import com.courtmanager.backend.repository.CourtRepository;
 import com.courtmanager.backend.repository.FacilityRepository;
-import com.courtmanager.backend.repository.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +25,6 @@ public class CourtService {
 
     private final BookingRepository bookingRepository;
     private final CourtRepository courtRepository;
-    private final UserRepository userRepository;
     private final FacilityRepository facilityRepository;
 
     @Value("${courtmanager.booking.slot-duration-minutes:60}")
