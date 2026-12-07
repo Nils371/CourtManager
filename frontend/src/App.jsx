@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import PublicBookingView from "./PublicBookingView.jsx";
 import CheckoutView from './CheckoutView';
@@ -13,7 +13,6 @@ function App() {
     const [password, setPassword] = useState('');
     const navigate = useNavigate();
 
-    const [bookings, setBookings] = useState([]);
     const [error, setError] = useState(null);
 
     const handleLogin = (e) => {
@@ -38,22 +37,6 @@ function App() {
             });
     };
 
-    useEffect(() => {
-        if (!token) return;
-
-        axios.get('http://localhost:8080/api/bookings/my', {
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
-        })
-            .then(response => {
-                setBookings(response.data);
-                setError(null);
-            })
-            .catch(err => {
-                setError("Buchungen konnten nicht geladen werden.");
-            });
-    }, [token]);
 
     return (
         <Routes>

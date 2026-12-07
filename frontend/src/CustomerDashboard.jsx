@@ -124,7 +124,7 @@ function CustomerDashboard() {
     };
 
     const handleProfileChange = (e) => {
-        setProfileData({...profileData, [e.targetName]: e.target.value });
+        setProfileData({...profileData, [e.target.name]: e.target.value });
     };
 
     const handlePasswordChange = (e) => {

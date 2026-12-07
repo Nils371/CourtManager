@@ -45,9 +45,12 @@ export const useCourts = (facilityId) => {
 
             setCourts(prev => [...prev, response.data]);
             setMessage({ type: 'success', text: 'Neuer Platz erfolgreich angelegt!' });
+
+            return true;
         } catch(error) {
             const errorMsg = error.response?.data?.message || "Fehler beim Erstellen des Platzes"
             setMessage({type: 'error', text: errorMsg});
+            return false;
         }
     }
 
