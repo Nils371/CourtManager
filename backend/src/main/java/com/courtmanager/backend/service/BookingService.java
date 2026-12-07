@@ -45,6 +45,10 @@ public class BookingService {
     public List<Booking> processGuestCheckout(CheckoutRequest request) {
         ContactInfo contact = request.contactInfo();
 
+        if (contact == null) {
+            throw new IllegalArgumentException("Kontaktinformationen sind für die Gastbuchung erforderlich.");
+        }
+
         User guestUser = userRepository.findByEmail(contact.email())
                 .orElseGet(() -> {
                     User newUser = User.builder()
@@ -71,8 +75,7 @@ public class BookingService {
             }
             Long courtId = Long.parseLong(parts[0]);
             LocalDateTime startTime = LocalDateTime.parse(parts[1]);
-            LocalDateTime endTime = startTime.plusHours(1);
-
+            LocalDateTime endTime = startTime.plusMinutes(slotDurationMinutes);
             Booking newBooking = createBookingEntity(courtId, customer.getId(), startTime, endTime);
             savedBookings.add(newBooking);
         }
@@ -99,13 +102,13 @@ public class BookingService {
             throw new IllegalArgumentException("Die Buchung muss zur vollen Stunde starten.");
 
         long durationMinutes = Duration.between(startTime, endTime).toMinutes();
-        if(durationMinutes < 60)
-            throw new IllegalArgumentException("Die Buchung muss mindestens eine Stunde lang sein");
+        if(durationMinutes < slotDurationMinutes)
+            throw new IllegalArgumentException("Die Buchung muss mindestens " + slotDurationMinutes + " Minuten lang sein");
 
         if(durationMinutes % slotDurationMinutes != 0)
-            throw new IllegalArgumentException("Es kann nur stundenweise gebucht werden.");
+            throw new IllegalArgumentException("Es kann nur in " + slotDurationMinutes + "-Minuten-Intervallen gebucht werden.");
 
-        Court court = courtRepository.findById(courtId).orElseThrow(() -> new EntityNotFoundException("Diesen Court gibt es nicht"));
+        Court court = courtRepository.findByIdForUpdate(courtId).orElseThrow(() -> new EntityNotFoundException("Diesen Court gibt es nicht"));
         User user = userRepository.findById(customerId).orElseThrow(() -> new EntityNotFoundException("Diesen User gibt es nicht"));
         Facility facility = court.getFacility();
 
