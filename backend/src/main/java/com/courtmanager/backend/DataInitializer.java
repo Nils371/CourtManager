@@ -6,13 +6,11 @@ import com.courtmanager.backend.repository.FacilityRepository;
 import com.courtmanager.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 
-@Profile("!prod & !test")
 @Component
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
@@ -24,19 +22,6 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-
-        if (userRepository.findByEmail("admin@test.de").isEmpty()) {
-            User admin = User.builder()
-                    .firstName("System")
-                    .lastName("Admin")
-                    .email("admin@test.de")
-                    .passwordHash(passwordEncoder.encode("admin123"))
-                    .role(Role.ADMIN)
-                    .build();
-            userRepository.save(admin);
-            System.out.println("Admin-User wurde angelegt!");
-        }
-
         if(courtRepository.count() == 0) {
 
             User owner = User.builder()

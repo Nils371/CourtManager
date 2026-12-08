@@ -44,9 +44,9 @@ public class SecurityConfig {
                                 "/swagger-ui.html"
                         ).permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/api/facilities/*/courts").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/courts/*/availability").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/bookings/guest-checkout").permitAll()
+                        .requestMatchers("/api/courts/**").permitAll()
+
+                        .requestMatchers("/api/bookings/guest-checkout").permitAll()
 
                         .anyRequest().authenticated()
                 )
