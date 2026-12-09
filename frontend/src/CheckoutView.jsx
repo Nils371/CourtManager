@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import './CheckoutView.css';
 import { FaPaypal, FaApplePay, FaGooglePay, FaCreditCard } from "react-icons/fa";
-import axios from 'axios';
+import api from "./api/client"
 
 function CheckoutView() {
     const location = useLocation();
@@ -55,13 +55,11 @@ function CheckoutView() {
         setIsSubmitting(true);
 
         try {
-            let jwtToken = localStorage.getItem("token");
-
-            // Authentifizierung (nur bei Login oder Registrierung)
+            // 1. Authentifizierung (nur bei Login oder Registrierung)
             if (checkoutMode === 'login' || checkoutMode === 'register') {
                 const authEndpoint = checkoutMode === 'login'
-                    ? "http://localhost:8080/api/auth/login"
-                    : "http://localhost:8080/api/auth/register";
+                    ? "/api/auth/login"
+                    : "/api/auth/register";
 
                 const authPayload = checkoutMode === 'login'
                     ? { email: contactInfo.email, password: contactInfo.password }
@@ -73,34 +71,28 @@ function CheckoutView() {
                         password: contactInfo.password
                     };
 
-                const authResponse = await axios.post(authEndpoint, authPayload);
-                jwtToken = authResponse.data.token;
-                localStorage.setItem("token", jwtToken);
+                const authResponse = await api.post(authEndpoint, authPayload);
+                localStorage.setItem("token", authResponse.data.token);
             }
 
+            // 2. Buchung absenden (Interceptor hängt das neue Token automatisch an)
             const bookingEndpoint = checkoutMode === 'guest'
-                ? "http://localhost:8080/api/bookings/guest-checkout"
-                : "http://localhost:8080/api/bookings/checkout";
+                ? "/api/bookings/guest-checkout"
+                : "/api/bookings/checkout";
 
             const bookingPayload = {
-                checkoutMode: checkoutMode,
-                paymentMethod: paymentMethod,
+                checkoutMode,
+                paymentMethod,
                 bookedSlots: selectedSlots,
-                contactInfo: checkoutMode === 'guest' ? contactInfo : null // Nur Gäste müssen Kontaktinfos mitsenden
+                contactInfo: checkoutMode === 'guest' ? contactInfo : null
             };
 
-            const headers = {};
-            if (jwtToken && checkoutMode !== 'guest') {
-                headers["Authorization"] = `Bearer ${jwtToken}`;
-            }
-            console.log("REACT PAKET:", JSON.stringify(bookingPayload));
-
-            await axios.post(bookingEndpoint, bookingPayload, { headers })
+            await api.post(bookingEndpoint, bookingPayload);
 
             navigate("/success");
 
         } catch (error) {
-            if (error.response && error.response.data && error.response.data.message) {
+            if (error.response?.data?.message) {
                 setErrorMessage(error.response.data.message);
             } else {
                 setErrorMessage("Es gab ein Problem bei der Verbindung zum Server. Bitte versuche es später erneut.");

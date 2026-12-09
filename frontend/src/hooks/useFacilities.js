@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import axios from "axios";
+import api from "../api/client";
 import {useNavigate} from "react-router-dom";
 
 export const useFacilities = () => {
@@ -24,10 +24,7 @@ export const useFacilities = () => {
         try {
             setIsInitialLoad(true);
 
-            const token = localStorage.getItem('token');
-            const response = await axios.get('http://localhost:8080/api/facilities/my', {
-                headers: {Authorization: `Bearer ${token}`}
-            });
+            const response = await api.get('/api/facilities/my');
             setFacilities(response.data);
 
             if (response.data.length > 0) {
@@ -46,10 +43,7 @@ export const useFacilities = () => {
         setMessage({ type: '', text: '' });
 
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.put(`http://localhost:8080/api/facilities/${facilityId}`, payload, {
-                headers: {Authorization: `Bearer ${token}`}
-            });
+            const response = await api.put(`/api/facilities/${facilityId}`, payload);
             setMessage({ type: 'success', text: 'Anlage erfolgreich aktualisiert!' });
             setFacilities(prev => prev.map( facility =>
                 facilityId === facility.id ? response.data : facility )
@@ -73,10 +67,7 @@ export const useFacilities = () => {
         setMessage({ type: '', text: '' });
 
         try {
-            const token = localStorage.getItem('token');
-            await axios.delete(`http://localhost:8080/api/facilities/${facilityId}`,{
-                headers: {Authorization: `Bearer ${token}`}
-            });
+            await api.delete(`/api/facilities/${facilityId}`);
             setMessage({ type: 'success', text: 'Anlage erfolgreich gelöscht!' });
 
             const updated = facilities.filter(facility => facility.id !== facilityId);
@@ -101,7 +92,6 @@ export const useFacilities = () => {
         setMessage({type: '' , text: ''})
 
         try{
-            const token = localStorage.getItem('token');
             const payload = {
                 name : facilityData.name,
                 openingTime : facilityData.openingTime,
@@ -111,9 +101,7 @@ export const useFacilities = () => {
                 hasToilet : facilityData.hasToilet,
                 hasSnackBar : facilityData.hasSnackBar
             };
-            const response = await axios.post('http://localhost:8080/api/facilities', payload, {
-                headers: {Authorization: `Bearer ${token}`}
-            })
+            const response = await api.post('/api/facilities', payload);
 
             setFacilities(prev => [...prev, response.data]);
             setMessage({ type: 'success', text: 'Neue Anlage erfolgreich angelegt!' });

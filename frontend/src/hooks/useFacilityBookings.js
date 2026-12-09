@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import axios from "axios";
+import api from "../api/client";
 
 export const useFacilityBookings = (facilityId) => {
     const [isLoading, setIsLoading] = useState(false);
@@ -19,10 +19,7 @@ export const useFacilityBookings = (facilityId) => {
     const fetchFacilityBookings = async (facilityId) => {
         setMessage({type: '', text: ''});
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.get(`http://localhost:8080/api/bookings/facility/${facilityId}`, {
-                headers: {Authorization: `Bearer ${token}`}
-            });
+            const response = await api.get(`/api/bookings/facility/${facilityId}`);
             const allBookings = response.data;
 
             const today = new Date();
@@ -46,10 +43,7 @@ export const useFacilityBookings = (facilityId) => {
 
     const handleConfirmPayment = async (bookingId) => {
         try {
-            const token = localStorage.getItem('token');
-            await axios.patch(`http://localhost:8080/api/bookings/${bookingId}/mark-paid`, {}, {
-                headers: {Authorization: `Bearer ${token}`}
-            });
+            await api.patch(`/api/bookings/${bookingId}/mark-paid`);
 
             setFacilityBookings(prevBookings =>
                 prevBookings.map(booking =>

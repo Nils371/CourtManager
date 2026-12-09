@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import axios from "axios";
+import api from "../api/client";
 
 export const useCourts = (facilityId) => {
     const [isLoading, setIsLoading] = useState(false);
@@ -18,10 +18,7 @@ export const useCourts = (facilityId) => {
 
     const fetchCourts = async (facilityId) => {
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.get(`http://localhost:8080/api/facilities/${facilityId}/courts`, {
-                headers: {Authorization: `Bearer ${token}`}
-            });
+            const response = await api.get(`/api/facilities/${facilityId}/courts`);
             setCourts(response.data);
         } catch (error) {
             setMessage({type: 'error', text: 'Courts der ausgewählten Anlage konnten nicht geladen werden'});
@@ -32,16 +29,13 @@ export const useCourts = (facilityId) => {
         setMessage({type: '' , text: ''})
 
         try{
-            const token = localStorage.getItem('token');
             const payload = {
                 facilityId: facilityId,
                 name: courtData.name,
                 isIndoor: courtData.isIndoor,
                 hourlyRate: parseFloat(String(courtData.hourlyRate).replace(',', '.'))
             };
-            const response = await axios.post('http://localhost:8080/api/courts', payload, {
-                headers: {Authorization: `Bearer ${token}`}
-            })
+            const response = await api.post('/api/courts', payload);
 
             setCourts(prev => [...prev, response.data]);
             setMessage({ type: 'success', text: 'Neuer Platz erfolgreich angelegt!' });
@@ -57,10 +51,7 @@ export const useCourts = (facilityId) => {
 
     const handleDeleteCourt = async (courtId) => {
         try {
-            const token = localStorage.getItem('token');
-            await axios.delete(`http://localhost:8080/api/courts/${courtId}`, {
-                headers: {Authorization: `Bearer ${token}`}
-            });
+            await api.delete(`/api/courts/${courtId}`);
 
             setCourts(prevCourts => prevCourts.filter(court => court.id !== courtId));
             setMessage({ type: 'success', text: 'Platz erfolgreich gelöscht!' });

@@ -58,9 +58,6 @@ function OwnerDashboard() {
                         Anlagenverwaltung
                     </button>
                 </nav>
-                <button className="logout-btn" onClick={() => { localStorage.removeItem('token'); navigate('/'); }}>
-                    Abmelden
-                </button>
             </aside>
 
             {/* RECHTE SPALTE: Hauptinhalt */}

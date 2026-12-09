@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import './CustomerDashboard.css';
+import api from "./api/client";
 
 function CustomerDashboard() {
     const [activeTab, setActiveTab] = useState('bookings');
@@ -20,10 +20,7 @@ function CustomerDashboard() {
 
     const fetchBookings = async () => {
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.get('http://localhost:8080/api/bookings/my', {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            const response = await api.get('/api/bookings/my');
 
             const sortedBookings = response.data.sort((a, b) =>
                 new Date(a.startTime) - new Date(b.startTime)
@@ -36,10 +33,7 @@ function CustomerDashboard() {
 
     const fetchUserProfile = async () => {
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.get('http://localhost:8080/api/users/me', {
-                headers: {Authorization: `Bearer ${token}`}
-            });
+            const response = await api.get('/api/users/me');
             setProfileData(response.data);
             setOriginalProfileData(response.data);
         } catch (error) {
@@ -60,10 +54,7 @@ function CustomerDashboard() {
     const handleCancelBooking = async (bookingId) => {
         setErrorMessage("");
         try {
-            const token = localStorage.getItem('token');
-            await axios.patch(`http://localhost:8080/api/bookings/${bookingId}/cancel`, {}, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            await api.patch(`/api/bookings/${bookingId}/cancel`);
 
             setBookings(prevBookings => prevBookings.map(b =>
                 b.id === bookingId ? { ...b, status: 'CANCELLED' } : b
@@ -87,9 +78,10 @@ function CustomerDashboard() {
         setProfileMessage({ type: '', text: '' });
 
         try {
-            const token = localStorage.getItem('token');
-            await axios.put('http://localhost:8080/api/users/me', profileData, {
-                headers: { Authorization: `Bearer ${token}` }
+            await api.put('/api/users/me', {
+                firstName: profileData.firstName,
+                lastName: profileData.lastName,
+                phone: profileData.phone,
             });
             setProfileMessage({ type: 'success', text: 'Profil erfolgreich aktualisiert!' });
             setIsEditingProfile(false);
@@ -111,10 +103,7 @@ function CustomerDashboard() {
         setPasswordMessage({type: '', text: ''})
 
         try {
-            const token = localStorage.getItem('token');
-            await axios.put('http://localhost:8080/api/users/me/password', passwordData, {
-                headers: { Authorization: `Bearer ${token}`}
-            });
+            await api.put('/api/users/me/password', passwordData);
             setPasswordMessage({type: 'success', text: 'Passwort erfolgreich aktualisiert!'});
             setPasswordData({oldPassword: '', newPassword: ''});
         } catch(error) {
@@ -314,7 +303,6 @@ function CustomerDashboard() {
                         Profil & Einstellungen
                     </button>
                 </nav>
-                <button className="logout-btn" onClick={handleLogout}>Abmelden</button>
             </aside>
 
             <main className="dashboard-main">

@@ -1,6 +1,6 @@
 import {useParams, useNavigate} from "react-router-dom";
 import {useEffect, useState} from "react";
-import axios from "axios";
+import api from "./api/client";
 import './BookingView.css';
 
 function PublicBookingView() {
@@ -17,7 +17,7 @@ function PublicBookingView() {
     const currentDate = `${year}-${month}-${day}`;
 
     useEffect(() => {
-        axios.get(`http://localhost:8080/api/facilities/${urlParameter.facilityId}/courts`)
+        api.get(`/api/facilities/${urlParameter.facilityId}/courts`)
             .then(response => {
                 setCourts(response.data);
             });
@@ -31,7 +31,7 @@ function PublicBookingView() {
                 const newAvailabilities = {};
 
                 const fetchPromises = courts.map(async (court) => {
-                    const response = await axios.get(`http://localhost:8080/api/courts/${court.id}/availability?startDate=${currentDate}`);
+                    const response = await api.get(`/api/courts/${court.id}/availability?startDate=${currentDate}`);
                     newAvailabilities[court.id] = response.data;
                 });
 

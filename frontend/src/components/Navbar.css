@@ -1,0 +1,72 @@
+.cm-navbar {
+    background-color: #ffffff;
+    border-bottom: 1px solid #e5e5ea;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.cm-navbar-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 14px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.cm-brand {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #1c1c1e;
+    text-decoration: none;
+    letter-spacing: -0.3px;
+}
+
+.cm-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.cm-nav-link {
+    color: #3a3a3c;
+    text-decoration: none;
+    font-size: 0.95rem;
+    font-weight: 500;
+    transition: color 0.15s;
+}
+
+.cm-nav-link:hover {
+    color: #007aff;
+}
+
+.cm-nav-btn-primary {
+    background-color: #007aff;
+    color: #ffffff;
+    text-decoration: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    transition: background-color 0.15s;
+}
+
+.cm-nav-btn-primary:hover {
+    background-color: #006ce6;
+}
+
+.cm-nav-btn-outline {
+    background: none;
+    border: 1px solid #d1d1d6;
+    color: #3a3a3c;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.cm-nav-btn-outline:hover {
+    border-color: #ff3b30;
+    color: #ff3b30;
+}
