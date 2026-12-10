@@ -345,7 +345,7 @@ class BookingServiceTest {
                 bookingService.processGuestCheckout(request)
         );
 
-        assertEquals("Für diese E-Mail-Adresse existiert bereits ein Konto. Bitte logge dich ein.", exception.getMessage());
+        assertEquals("Für diese E-Mail-Adresse existiert bereits ein Konto.", exception.getMessage());
         verify(bookingRepository, never()).save(any());
     }
 }

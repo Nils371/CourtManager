@@ -1,9 +1,10 @@
-import { useLocation, useNavigate } from "react-router-dom";
-import { useState } from "react";
-import './SuccessView.css';
+import { useNavigate } from "react-router-dom";
+import { getUserRoleFromToken, getDashboardPathForRole } from "./api/client";import './SuccessView.css';
 
 function SuccessView() {
     const navigate = useNavigate();
+    const userRole = getUserRoleFromToken();
+    const isLoggedInUser = userRole !== null;
 
     return (
         <div style={{ textAlign: 'center', marginTop: '50px' }}>
@@ -16,12 +17,21 @@ function SuccessView() {
                 per E-Mail mit allen weiteren Details geschickt.
             </p>
 
-            <button
-                className = "dashboard-btn"
-                onClick={() => navigate("/dashboard")}
-            >
-                Zu deiner Buchungsübersicht
-            </button>
+            {isLoggedInUser ? (
+                <button
+                    className="dashboard-btn"
+                    onClick={() => navigate(getDashboardPathForRole(userRole))}
+                >
+                    Zu deiner Buchungsübersicht
+                </button>
+            ) : (
+                <button
+                    className="dashboard-btn"
+                    onClick={() => navigate("/facility/1")}
+                >
+                    Weitere Plätze buchen
+                </button>
+            )}
         </div>
     );
 }
