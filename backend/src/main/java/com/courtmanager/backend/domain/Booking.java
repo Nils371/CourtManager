@@ -22,8 +22,16 @@ public class Booking {
     private Court court;
 
     @ManyToOne
-    @JoinColumn(name = "customer_id")
+    @JoinColumn(name = "customer_id", nullable = true)
     private User customer;
+
+    private String guestFirstName;
+
+    private String guestLastName;
+
+    private String guestEmail;
+
+    private String guestPhone;
 
     private LocalDateTime startTime;
 

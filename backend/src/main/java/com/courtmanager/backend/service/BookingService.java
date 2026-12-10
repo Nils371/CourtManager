@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+
 
 @Service
 @RequiredArgsConstructor
@@ -38,7 +38,7 @@ public class BookingService {
 
     @Transactional
     public List<Booking> processAuthenticatedCheckout(CheckoutRequest request, User user) {
-        return executeBookingProcess(user, request.bookedSlots());
+        return executeBookingProcess(user, null, request.bookedSlots());
     }
 
     @Transactional
@@ -49,23 +49,14 @@ public class BookingService {
             throw new IllegalArgumentException("Kontaktinformationen sind erforderlich für die Gastbuchung.");
         }
 
-        User guestUser = userRepository.findByEmail(contact.email())
-                .orElseGet(() -> {
-                    User newUser = User.builder()
-                            .firstName(contact.firstName())
-                            .lastName(contact.lastName())
-                            .email(contact.email())
-                            .phone(contact.phone())
-                            .passwordHash(UUID.randomUUID().toString())
-                            .role(Role.CUSTOMER)
-                            .build();
-                    return userRepository.save(newUser);
-                });
+        if (userRepository.findByEmail(contact.email()).isPresent()) {
+            throw new IllegalStateException("Für diese E-Mail-Adresse existiert bereits ein Konto.");
+        }
 
-        return executeBookingProcess(guestUser, request.bookedSlots());
+        return executeBookingProcess(null, contact, request.bookedSlots());
     }
 
-    private List<Booking> executeBookingProcess(User customer, List<String> bookedSlots) {
+    private List<Booking> executeBookingProcess(User customer, ContactInfo guestInfo, List<String> bookedSlots) {
         List<Booking> savedBookings = new ArrayList<>();
 
         for(String slotId : bookedSlots) {
@@ -77,15 +68,23 @@ public class BookingService {
             LocalDateTime startTime = LocalDateTime.parse(parts[1]);
             LocalDateTime endTime = startTime.plusMinutes(slotDurationMinutes);
 
-            Booking newBooking = createBookingEntity(courtId, customer.getId(), startTime, endTime);
+            Booking newBooking = createBookingEntity(courtId, customer, guestInfo, startTime, endTime);
             savedBookings.add(newBooking);
         }
 
-        emailService.sendCheckoutSummary(customer.getEmail(), customer.getFirstName(), savedBookings);
+        String recipientEmail = (customer != null) ? customer.getEmail() : guestInfo.email();
+        String recipientFirstName = (customer != null) ? customer.getFirstName() : guestInfo.firstName();
+        emailService.sendCheckoutSummary(recipientEmail, recipientFirstName, savedBookings);
         return savedBookings;
     }
 
-    private Booking createBookingEntity(Long courtId, Long customerId, LocalDateTime startTime, LocalDateTime endTime) {
+    private Booking createBookingEntity(
+            Long courtId,
+            User customer,
+            ContactInfo guestInfo,
+            LocalDateTime startTime,
+            LocalDateTime endTime
+    ) {
 
         if (!startTime.toLocalDate().equals(endTime.toLocalDate()))
             throw new IllegalArgumentException("Buchung darf nicht über mehrere Tage gehen");
@@ -109,8 +108,15 @@ public class BookingService {
         if(durationMinutes % slotDurationMinutes != 0)
             throw new IllegalArgumentException("Es kann nur in " + slotDurationMinutes + "-Minuten-Intervallen gebucht werden.");
 
-        Court court = courtRepository.findByIdForUpdate(courtId).orElseThrow(() -> new EntityNotFoundException("Diesen Court gibt es nicht"));
-        User user = userRepository.findById(customerId).orElseThrow(() -> new EntityNotFoundException("Diesen User gibt es nicht"));
+        Court court = courtRepository.findByIdForUpdate(courtId)
+                .orElseThrow(() -> new EntityNotFoundException("Diesen Court gibt es nicht"));
+
+        User managedCustomer = null;
+        if (customer != null) {
+            managedCustomer = userRepository.findById(customer.getId())
+                    .orElseThrow(() -> new EntityNotFoundException("Diesen Kunden gibt es nicht"));
+        }
+
         Facility facility = court.getFacility();
 
         if(startTime.toLocalTime().isBefore(facility.getOpeningTime()) || endTime.toLocalTime().isAfter(facility.getClosingTime()))
@@ -123,23 +129,30 @@ public class BookingService {
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
         BigDecimal price = court.getHourlyRate().multiply(hours);
 
-        Booking booking = Booking.builder()
+        Booking.BookingBuilder bookingBuilder = Booking.builder()
                 .court(court)
-                .customer(user)
+                .customer(managedCustomer)
                 .startTime(startTime)
                 .endTime(endTime)
                 .status(BookingStatus.CONFIRMED)
                 .isPaid(false)
-                .totalPrice(price)
-                .build();
+                .totalPrice(price);
 
-        Booking savedBooking = bookingRepository.save(booking);
-        return savedBooking;
+        if (guestInfo != null) {
+            bookingBuilder
+                    .guestFirstName(guestInfo.firstName())
+                    .guestLastName(guestInfo.lastName())
+                    .guestEmail(guestInfo.email())
+                    .guestPhone(guestInfo.phone());
+        }
+
+        return bookingRepository.save(bookingBuilder.build());
     }
 
     @Transactional
     public Booking createBooking(Long courtId, Long customerId, LocalDateTime startTime, LocalDateTime endTime) {
-        Booking booking = createBookingEntity(courtId, customerId, startTime, endTime);
+        User customerRef = User.builder().id(customerId).build();
+        Booking booking = createBookingEntity(courtId, customerRef, null, startTime, endTime);
 
         emailService.sendBookingConfirmation(
                 booking.getCustomer().getEmail(),
@@ -151,6 +164,7 @@ public class BookingService {
         return booking;
     }
 
+
     @Transactional(readOnly = true)
     public Booking getBookingById(Long bookingId, User currentUser) {
         Booking booking =bookingRepository.findById(bookingId)
@@ -158,8 +172,9 @@ public class BookingService {
 
 
         boolean isOwner = booking.getCourt().getFacility().getOwner().getId().equals(currentUser.getId());
-        boolean isCustomer = currentUser.getId().equals(booking.getCustomer().getId());
         boolean isAdmin = currentUser.getRole() == Role.ADMIN;
+        boolean isCustomer = booking.getCustomer() != null
+                && booking.getCustomer().getId().equals(currentUser.getId());
 
         if(!isAdmin && !isOwner && !isCustomer) {
             throw new AccessDeniedException("Sie sind nicht berechtigt die Buchungen zu laden.");
@@ -197,11 +212,12 @@ public class BookingService {
     public Booking cancelBooking(Long bookingId, User currentUser) {
         Booking booking = getBookingById(bookingId, currentUser);
 
-        boolean isOwner = booking.getCustomer().getId().equals(currentUser.getId());
+        boolean isBookingCustomer = booking.getCustomer() != null
+                && booking.getCustomer().getId().equals(currentUser.getId());
         boolean isAdmin = currentUser.getRole() == Role.ADMIN;
         boolean isFacilityOwner = booking.getCourt().getFacility().getOwner().getId().equals(currentUser.getId());
 
-        if (!isOwner && !isAdmin && !isFacilityOwner) {
+        if (!isBookingCustomer && !isAdmin && !isFacilityOwner) {
             throw new AccessDeniedException("Sie sind nicht berechtigt, diese Buchung zu stornieren.");
         }
 

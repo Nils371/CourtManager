@@ -1,6 +1,8 @@
 package com.courtmanager.backend.service;
 
 import com.courtmanager.backend.domain.*;
+import com.courtmanager.backend.dto.CheckoutRequest;
+import com.courtmanager.backend.dto.ContactInfo;
 import com.courtmanager.backend.repository.BookingRepository;
 import com.courtmanager.backend.repository.CourtRepository;
 import com.courtmanager.backend.repository.FacilityRepository;
@@ -18,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -242,6 +245,107 @@ class BookingServiceTest {
         assertThrows(AccessDeniedException.class, () ->
                 bookingService.cancelBooking(1L, foreignCustomer)
         );
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void processGuestCheckout_ShouldCreateBookingWithoutUser() {
+        // Arrange
+        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 0);
+        String slotId = "1_" + start;
+
+        ContactInfo contactInfo = new ContactInfo(
+                "Anna",
+                "Beispiel",
+                "anna@example.com",
+                "+491701234567"
+        );
+        CheckoutRequest request = new CheckoutRequest("guest", "paypal", List.of(slotId), contactInfo);
+
+        when(userRepository.findByEmail("anna@example.com")).thenReturn(Optional.empty());
+        when(courtRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testCourt));
+        when(bookingRepository.existsOverlappingBooking(eq(1L), any(), any(), eq(BookingStatus.CANCELLED)))
+                .thenReturn(false);
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        List<Booking> result = bookingService.processGuestCheckout(request);
+
+        // Assert
+        assertEquals(1, result.size());
+        Booking savedBooking = result.getFirst();
+
+        assertNull(savedBooking.getCustomer());
+        assertEquals("Anna", savedBooking.getGuestFirstName());
+        assertEquals("Beispiel", savedBooking.getGuestLastName());
+        assertEquals("anna@example.com", savedBooking.getGuestEmail());
+        assertEquals("+491701234567", savedBooking.getGuestPhone());
+        assertEquals(0, new BigDecimal("25.00").compareTo(savedBooking.getTotalPrice()));
+
+        verify(userRepository, times(1)).findByEmail("anna@example.com");
+        verify(userRepository, never()).save(any());
+        verify(emailService, times(1)).sendCheckoutSummary(
+                eq("anna@example.com"),
+                eq("Anna"),
+                eq(result)
+        );
+    }
+
+    @Test
+    void processGuestCheckout_MissingContactInfo_ShouldThrowException() {
+        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 0);
+        CheckoutRequest request = new CheckoutRequest("guest", "paypal", List.of("1_" + start), null);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
+                bookingService.processGuestCheckout(request)
+        );
+
+        assertEquals("Kontaktinformationen sind erforderlich für die Gastbuchung.", exception.getMessage());
+        verify(bookingRepository, never()).save(any());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void cancelBooking_GuestBookingByFacilityOwner_ShouldSucceed() {
+        // Arrange: Gastbuchung ohne User-Verknüpfung (customer = null)
+        Booking guestBooking = Booking.builder()
+                .id(1L)
+                .court(testCourt)
+                .customer(null)
+                .guestFirstName("Anna")
+                .guestLastName("Beispiel")
+                .guestEmail("anna@example.com")
+                .startTime(LocalDateTime.now().plusHours(2))
+                .endTime(LocalDateTime.now().plusHours(3))
+                .totalPrice(new BigDecimal("25.00"))
+                .status(BookingStatus.CONFIRMED)
+                .isPaid(false)
+                .build();
+
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(guestBooking));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        Booking cancelled = bookingService.cancelBooking(1L, testOwner);
+
+        // Assert
+        assertEquals(BookingStatus.CANCELLED, cancelled.getStatus());
+        verify(bookingRepository, times(1)).save(guestBooking);
+    }
+
+    @Test
+    void processGuestCheckout_ExistingUserEmail_ShouldThrowConflict() {
+        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 0);
+        ContactInfo contactInfo = new ContactInfo("Chef", "Betreiber", "owner@example.com", null);
+        CheckoutRequest request = new CheckoutRequest("guest", "paypal", List.of("1_" + start), contactInfo);
+
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(testOwner));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () ->
+                bookingService.processGuestCheckout(request)
+        );
+
+        assertEquals("Für diese E-Mail-Adresse existiert bereits ein Konto. Bitte logge dich ein.", exception.getMessage());
         verify(bookingRepository, never()).save(any());
     }
 }
