@@ -13,9 +13,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +26,7 @@ public class CourtService {
     private final BookingRepository bookingRepository;
     private final CourtRepository courtRepository;
     private final FacilityRepository facilityRepository;
+    private final Clock clock;
 
     @Value("${courtmanager.booking.slot-duration-minutes:60}")
     private int slotDurationMinutes;
@@ -78,7 +79,7 @@ public class CourtService {
 
         Facility facility = court.getFacility();
 
-        LocalDateTime now = LocalDateTime.now(ZoneId.of("Europe/Berlin"));
+        LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime dayStart = LocalDateTime.of(date, facility.getOpeningTime());
         LocalDateTime dayEnd = LocalDateTime.of(date, facility.getClosingTime());
 

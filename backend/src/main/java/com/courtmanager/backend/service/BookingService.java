@@ -3,6 +3,7 @@ package com.courtmanager.backend.service;
 import com.courtmanager.backend.domain.*;
 import com.courtmanager.backend.dto.CheckoutRequest;
 import com.courtmanager.backend.dto.ContactInfo;
+import com.courtmanager.backend.dto.SlotRequest;
 import com.courtmanager.backend.repository.BookingRepository;
 import com.courtmanager.backend.repository.CourtRepository;
 import com.courtmanager.backend.repository.FacilityRepository;
@@ -16,10 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 
@@ -32,6 +34,7 @@ public class BookingService {
     private final UserRepository userRepository;
     private final EmailService emailService;
     private final FacilityRepository facilityRepository;
+    private final Clock clock;
 
     @Value("${courtmanager.booking.slot-duration-minutes:60}")
     private int slotDurationMinutes;
@@ -56,19 +59,17 @@ public class BookingService {
         return executeBookingProcess(null, contact, request.bookedSlots());
     }
 
-    private List<Booking> executeBookingProcess(User customer, ContactInfo guestInfo, List<String> bookedSlots) {
+    private List<Booking> executeBookingProcess(User customer, ContactInfo guestInfo, List<SlotRequest> bookedSlots) {
         List<Booking> savedBookings = new ArrayList<>();
 
-        for(String slotId : bookedSlots) {
-            String[] parts = slotId.split("_");
-            if(parts.length != 2) {
-                throw new IllegalArgumentException("Ungültiges Slot-Format: " + slotId);
-            }
-            Long courtId = Long.parseLong(parts[0]);
-            LocalDateTime startTime = LocalDateTime.parse(parts[1]);
-            LocalDateTime endTime = startTime.plusMinutes(slotDurationMinutes);
+        List<SlotRequest> sortedSlots = bookedSlots.stream()
+                .sorted(Comparator.comparing(SlotRequest::courtId)
+                        .thenComparing(SlotRequest::startTime))
+                .toList();
 
-            Booking newBooking = createBookingEntity(courtId, customer, guestInfo, startTime, endTime);
+        for (SlotRequest slot : sortedSlots) {
+            LocalDateTime endTime = slot.startTime().plusMinutes(slotDurationMinutes);
+            Booking newBooking = createBookingEntity(slot.courtId(), customer, guestInfo, slot.startTime(), endTime);
             savedBookings.add(newBooking);
         }
 
@@ -89,7 +90,7 @@ public class BookingService {
         if (!startTime.toLocalDate().equals(endTime.toLocalDate()))
             throw new IllegalArgumentException("Buchung darf nicht über mehrere Tage gehen");
 
-        if(startTime.isBefore(LocalDateTime.now(ZoneId.of("Europe/Berlin"))))
+        if(startTime.isBefore(LocalDateTime.now(clock)))
             throw new IllegalArgumentException("Die Buchung muss in der Zukunft liegen");
 
         if(!endTime.isAfter(startTime))
@@ -225,12 +226,12 @@ public class BookingService {
             throw new IllegalStateException("Diese Buchung ist bereits storniert");
         }
 
-        if (booking.getStartTime().isBefore(LocalDateTime.now(ZoneId.of("Europe/Berlin")))) {
+        if (booking.getStartTime().isBefore(LocalDateTime.now(clock))) {
             throw new IllegalStateException("Vergangene Buchungen können nicht mehr storniert werden");
         }
 
         if (!isAdmin && !isFacilityOwner) {
-            if(booking.getStartTime().isBefore(LocalDateTime.now(ZoneId.of("Europe/Berlin")).plusHours(12)))
+            if(booking.getStartTime().isBefore(LocalDateTime.now(clock).plusHours(12)))
                 throw new IllegalStateException("Die Stornierungsfrist von 12 Stunden ist abgelaufen");
         }
 

@@ -10,7 +10,7 @@ public record CheckoutRequest(
         String paymentMethod,
 
         @NotEmpty(message = "Es muss mindestens ein Slot gebucht werden")
-        List<String> bookedSlots,
+        List<@Valid SlotRequest> bookedSlots,
 
         @Valid
         ContactInfo contactInfo

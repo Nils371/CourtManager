@@ -3,6 +3,7 @@ package com.courtmanager.backend.service;
 import com.courtmanager.backend.domain.*;
 import com.courtmanager.backend.dto.CheckoutRequest;
 import com.courtmanager.backend.dto.ContactInfo;
+import com.courtmanager.backend.dto.SlotRequest;
 import com.courtmanager.backend.repository.BookingRepository;
 import com.courtmanager.backend.repository.CourtRepository;
 import com.courtmanager.backend.repository.FacilityRepository;
@@ -10,16 +11,14 @@ import com.courtmanager.backend.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
+import java.time.*;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,9 +45,12 @@ class BookingServiceTest {
     @Mock
     private FacilityRepository facilityRepository;
 
-    @InjectMocks
     private BookingService bookingService;
 
+    private static final Clock FIXED_CLOCK = Clock.fixed(
+            LocalDateTime.of(2026, 9, 1, 10, 0).atZone(ZoneId.of("Europe/Berlin")).toInstant(),
+            ZoneId.of("Europe/Berlin")
+    );
     private Court testCourt;
     private User testCustomer;
     private User testOwner;
@@ -56,6 +58,11 @@ class BookingServiceTest {
 
     @BeforeEach
     void setUp() {
+        bookingService = new BookingService(
+                bookingRepository, courtRepository, userRepository,
+                emailService, facilityRepository, FIXED_CLOCK
+        );
+
         ReflectionTestUtils.setField(bookingService, "slotDurationMinutes", 60);
 
         testOwner = User.builder()
@@ -92,8 +99,8 @@ class BookingServiceTest {
 
     @Test
     void createBooking_Success_ShouldCalculateCorrectPriceAndSave() {
-        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 0);
-        LocalDateTime end = LocalDate.now().plusDays(1).atTime(16, 0);
+        LocalDateTime start = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(14, 0);
+        LocalDateTime end = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(16, 0);
 
         when(courtRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testCourt));
         when(userRepository.findById(1L)).thenReturn(Optional.of(testCustomer));
@@ -113,8 +120,8 @@ class BookingServiceTest {
 
     @Test
     void createBooking_Overlap_ShouldThrowException() {
-        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 0);
-        LocalDateTime end = LocalDate.now().plusDays(1).atTime(16, 0);
+        LocalDateTime start = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(14, 0);
+        LocalDateTime end = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(16, 0);
 
         when(courtRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testCourt));
         when(userRepository.findById(1L)).thenReturn(Optional.of(testCustomer));
@@ -130,8 +137,8 @@ class BookingServiceTest {
 
     @Test
     void createBooking_NotBookedAtStartOfHour_ShouldThrowException() {
-        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 30);
-        LocalDateTime end = LocalDate.now().plusDays(1).atTime(16, 30);
+        LocalDateTime start = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(14, 30);
+        LocalDateTime end = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(16, 30);
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
                 bookingService.createBooking(1L, 1L, start, end)
@@ -143,8 +150,8 @@ class BookingServiceTest {
 
     @Test
     void createBooking_NotBookedDuringOpeningTimes_ShouldThrowException() {
-        LocalDateTime start = LocalDate.now().plusDays(1).atTime(6, 0);
-        LocalDateTime end = LocalDate.now().plusDays(1).atTime(8, 0);
+        LocalDateTime start = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(6, 0);
+        LocalDateTime end = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(8, 0);
 
         when(courtRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testCourt));
         when(userRepository.findById(1L)).thenReturn(Optional.of(testCustomer));
@@ -163,8 +170,8 @@ class BookingServiceTest {
                 .id(1L)
                 .court(testCourt)
                 .customer(testCustomer)
-                .startTime(LocalDateTime.now().plusDays(2))
-                .endTime(LocalDateTime.now().plusDays(2).plusHours(2))
+                .startTime(LocalDateTime.now(FIXED_CLOCK).plusDays(2))
+                .endTime(LocalDateTime.now(FIXED_CLOCK).plusDays(2).plusHours(2))
                 .totalPrice(new BigDecimal("50.00"))
                 .status(BookingStatus.CONFIRMED)
                 .isPaid(false)
@@ -185,8 +192,8 @@ class BookingServiceTest {
                 .id(1L)
                 .court(testCourt)
                 .customer(testCustomer)
-                .startTime(LocalDateTime.now().plusHours(2))
-                .endTime(LocalDateTime.now().plusHours(4))
+                .startTime(LocalDateTime.now(FIXED_CLOCK).plusHours(2))
+                .endTime(LocalDateTime.now(FIXED_CLOCK).plusHours(4))
                 .totalPrice(new BigDecimal("50.00"))
                 .status(BookingStatus.CONFIRMED)
                 .isPaid(false)
@@ -206,8 +213,8 @@ class BookingServiceTest {
                 .id(1L)
                 .court(testCourt)
                 .customer(testCustomer)
-                .startTime(LocalDateTime.now().plusHours(2))
-                .endTime(LocalDateTime.now().plusHours(4))
+                .startTime(LocalDateTime.now(FIXED_CLOCK).plusHours(2))
+                .endTime(LocalDateTime.now(FIXED_CLOCK).plusHours(4))
                 .totalPrice(new BigDecimal("50.00"))
                 .status(BookingStatus.CONFIRMED)
                 .isPaid(false)
@@ -234,8 +241,8 @@ class BookingServiceTest {
                 .id(1L)
                 .court(testCourt)
                 .customer(testCustomer)
-                .startTime(LocalDateTime.now().plusDays(2))
-                .endTime(LocalDateTime.now().plusDays(2).plusHours(2))
+                .startTime(LocalDateTime.now(FIXED_CLOCK).plusDays(2))
+                .endTime(LocalDateTime.now(FIXED_CLOCK).plusDays(2).plusHours(2))
                 .status(BookingStatus.CONFIRMED)
                 .isPaid(false)
                 .build();
@@ -251,8 +258,7 @@ class BookingServiceTest {
     @Test
     void processGuestCheckout_ShouldCreateBookingWithoutUser() {
         // Arrange
-        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 0);
-        String slotId = "1_" + start;
+        LocalDateTime start = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(14, 0);
 
         ContactInfo contactInfo = new ContactInfo(
                 "Anna",
@@ -260,7 +266,12 @@ class BookingServiceTest {
                 "anna@example.com",
                 "+491701234567"
         );
-        CheckoutRequest request = new CheckoutRequest("guest", "paypal", List.of(slotId), contactInfo);
+        CheckoutRequest request = new CheckoutRequest(
+                "guest",
+                "paypal",
+                List.of(new SlotRequest(1L, start)),
+                contactInfo
+        );
 
         when(userRepository.findByEmail("anna@example.com")).thenReturn(Optional.empty());
         when(courtRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testCourt));
@@ -293,8 +304,13 @@ class BookingServiceTest {
 
     @Test
     void processGuestCheckout_MissingContactInfo_ShouldThrowException() {
-        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 0);
-        CheckoutRequest request = new CheckoutRequest("guest", "paypal", List.of("1_" + start), null);
+        LocalDateTime start = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(14, 0);
+        CheckoutRequest request = new CheckoutRequest(
+                "guest",
+                "paypal",
+                List.of(new SlotRequest(1L, start)),
+                null
+        );
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
                 bookingService.processGuestCheckout(request)
@@ -315,8 +331,8 @@ class BookingServiceTest {
                 .guestFirstName("Anna")
                 .guestLastName("Beispiel")
                 .guestEmail("anna@example.com")
-                .startTime(LocalDateTime.now().plusHours(2))
-                .endTime(LocalDateTime.now().plusHours(3))
+                .startTime(LocalDateTime.now(FIXED_CLOCK).plusHours(2))
+                .endTime(LocalDateTime.now(FIXED_CLOCK).plusHours(3))
                 .totalPrice(new BigDecimal("25.00"))
                 .status(BookingStatus.CONFIRMED)
                 .isPaid(false)
@@ -335,9 +351,14 @@ class BookingServiceTest {
 
     @Test
     void processGuestCheckout_ExistingUserEmail_ShouldThrowConflict() {
-        LocalDateTime start = LocalDate.now().plusDays(1).atTime(14, 0);
+        LocalDateTime start = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(14, 0);
         ContactInfo contactInfo = new ContactInfo("Chef", "Betreiber", "owner@example.com", null);
-        CheckoutRequest request = new CheckoutRequest("guest", "paypal", List.of("1_" + start), contactInfo);
+        CheckoutRequest request = new CheckoutRequest(
+                "guest",
+                "paypal",
+                List.of(new SlotRequest(1L, start)),
+                contactInfo
+        );
 
         when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(testOwner));
 
@@ -347,5 +368,44 @@ class BookingServiceTest {
 
         assertEquals("Für diese E-Mail-Adresse existiert bereits ein Konto.", exception.getMessage());
         verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void processAuthenticatedCheckout_MultipleCourts_ShouldLockInDeterministicOrder() {
+        // Arrange
+        LocalDateTime start = LocalDate.now(FIXED_CLOCK).plusDays(1).atTime(14, 0);
+
+        CheckoutRequest request = new CheckoutRequest(
+                "authenticated",
+                "credit_card",
+                List.of(new SlotRequest(2L, start), new SlotRequest(1L, start)), // Intentionally out of order
+                null
+        );
+
+        Court secondCourt = Court.builder()
+                .id(2L)
+                .name("Side Court")
+                .hourlyRate(new BigDecimal("25.00"))
+                .facility(testFacility)
+                .build();
+
+        when(courtRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testCourt));
+        when(courtRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(secondCourt));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testCustomer));
+        when(bookingRepository.existsOverlappingBooking(anyLong(), any(), any(), eq(BookingStatus.CANCELLED)))
+                .thenReturn(false);
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Act
+        List<Booking> result = bookingService.processAuthenticatedCheckout(request, testCustomer);
+
+        // Assert
+        assertEquals(2, result.size());
+        assertEquals(1L, result.get(0).getCourt().getId());
+        assertEquals(2L, result.get(1).getCourt().getId());
+
+        InOrder inOrder = inOrder(courtRepository);
+        inOrder.verify(courtRepository).findByIdForUpdate(1L);
+        inOrder.verify(courtRepository).findByIdForUpdate(2L);
     }
 }

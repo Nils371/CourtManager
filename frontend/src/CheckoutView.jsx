@@ -80,10 +80,18 @@ function CheckoutView() {
                 ? "/api/bookings/guest-checkout"
                 : "/api/bookings/checkout";
 
+            const formattedSlots = selectedSlots.map(slotId => {
+                const [courtIdStr, startTime] = slotId.split('_');
+                return {
+                    courtId: Number(courtIdStr),
+                    startTime
+                };
+            });
+
             const bookingPayload = {
                 checkoutMode,
                 paymentMethod,
-                bookedSlots: selectedSlots,
+                bookedSlots: formattedSlots,
                 contactInfo: checkoutMode === 'guest' ? contactInfo : null
             };
 
