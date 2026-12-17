@@ -12,19 +12,20 @@ Full-stack court booking and facility management platform built with **Spring Bo
 
 ## Key Features & Engineering Highlights
 
-* **Race-Condition-Safe Booking Engine:** Prevents double bookings under concurrent requests via pessimistic row locking (`PESSIMISTIC_WRITE` on the court entity) combined with JPQL overlap detection.
+* **Race-Condition- & Deadlock-Safe Booking Engine:** Prevents double bookings under concurrent requests via pessimistic row locking (`PESSIMISTIC_WRITE` on the court entity), deterministic lock ordering across multi-court checkouts, and JPQL overlap detection — verified by multi-threaded Testcontainers integration tests against PostgreSQL 16.
 * **Domain Validation Rules:** Enforces facility opening hours, full-hour slot boundaries, future-only bookings, and a 12-hour customer cancellation window (bypassable by facility owners and admins).
-* **Flexible Checkout Flows:** Supports guest checkout, inline login, and inline registration in a single flow, followed by asynchronous email confirmations (`@Async`).
+* **Flexible Checkout Flows:** Supports account-free guest checkout (preventing duplicate/dummy user records and email conflicts with registered accounts), inline login, and inline registration in a single flow, followed by asynchronous email confirmations (`@Async`).
 * **Stateless JWT & Role-Based Security:** Separate `CUSTOMER`, `OWNER`, and `ADMIN` roles enforced at both endpoint (`@PreAuthorize`) and service-layer ownership checks.
 * **Owner & Customer Dashboards:** Facility owners manage multiple facilities, courts, 7-day schedules, and payment confirmations; customers track upcoming/past bookings, cancel within policy, and manage account settings.
 * **Interactive API Docs:** OpenAPI / Swagger UI configured with Bearer JWT authentication.
+* **Integration test suite with Testcontainers against real PostgreSQL
 
 ## Tech Stack
 
 | Layer | Technologies |
 | :--- | :--- |
 | **Backend** | Java 21, Spring Boot 4, Spring Security (JWT), Spring Data JPA, Jakarta Validation, Lombok |
-| **Database** | PostgreSQL 16 (production/local), H2 in PostgreSQL compatibility mode (automated tests) |
+| **Database** | PostgreSQL 16 (production/local & Testcontainers integration tests), H2 (fast unit/slice tests) |
 | **Frontend** | React 19, Vite, React Router 7, Axios (centralized client & interceptors), Custom Hooks |
 | **Tooling & CI** | Gradle, Docker Compose (PostgreSQL + Mailpit), GitHub Actions, Oxlint, Swagger / OpenAPI |
 
@@ -78,7 +79,7 @@ npm run dev
 ## Running Tests & Linting
 
 ```bash
-# Backend unit & WebMvc tests (runs standalone with in-memory H2)
+# Backend unit, WebMvc & Testcontainers concurrency integration tests (requires Docker)
 cd backend && ./gradlew test
 
 # Frontend lint & production build
@@ -89,4 +90,3 @@ cd frontend && npm run lint && npm run build
 
 * Waitlist notifications when booked slots are cancelled
 * Online payment provider integration (e.g., Stripe Checkout webhooks)
-* Integration test suite with Testcontainers against real PostgreSQL
